@@ -108,6 +108,12 @@ svg{display:block}
 .heap i svg{width:100%;height:100%}.heap i.none{border:2px dashed #ffffff70}
 .heap b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
 #dealer.lots{--o:-.62}
+button.heap{background:none;padding:4px 0}
+#pick{width:100%;max-width:420px;text-align:center}
+#pick p{margin:0 0 8px;font-size:19px;font-weight:700}
+#pick div{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+#pick button{min-height:50px;border-radius:10px;background:var(--deep);font-weight:700;font-size:20px;padding:0}
+#pick [aria-pressed=true]{background:#fff;color:var(--ink)}
 #reset.sure{background:var(--sun);color:var(--ink)}
 .name{margin:0 0 4px}.name b{font-weight:700}
 .tot{display:inline-block;min-width:30px;padding:0 7px;border-radius:12px;background:#fff;color:var(--ink);font-weight:700;margin-left:4px}
@@ -131,19 +137,19 @@ details{padding:0 16px 24px;width:100%;max-width:600px;margin:0 auto}summary{cur
 </style>
 <main id="bj" class="view" hidden>
 <div class="top"><button class="back" aria-label="Volver al menú"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#fff" stroke-width="3"><path d="M14 3l-8 8 8 8"/></svg></button><h2>Blackjack</h2><span id="chips"></span><button class="back" id="reset" aria-label="Reiniciar la partida de cero"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.800"><path d="M18 11a7 7 0 1 1-2.500-5.400"/><path d="M17.500 1.500v5h-5"/></svg></button></div>
-<div id="table"><div class="heap" id="left"></div><div class="zone" id="dealer"></div><div class="heap" id="used"></div></div>
+<div id="table"><button class="heap" id="left"></button><div class="zone" id="dealer"></div><div class="heap" id="used"></div></div>
 <div id="bots"></div>
 <div id="mine"></div>
 <p id="msg" aria-live="polite"></p>
 <div id="ctl"></div>
 <details><summary>Reglas de esta mesa</summary><ul>
-<li>Seis barajas. Se vuelve a barajar cuando queda una cuarta parte.</li>
+<li id="ndecks"></li>
 <li>La casa se planta en 17 o más.</li>
 <li>El blackjack paga 3 a 2 y el seguro, 2 a 1.</li>
 <li>Puedes doblar con tus dos primeras cartas y separar pares hasta tener cuatro manos. Los ases separados reciben una sola carta.</li>
 <li>Lola juega con estrategia básica, Beto nunca se arriesga a pasarse y Chava pide hasta llegar a 18.</li>
 <li id="pace"></li>
-<li>La pista da la jugada de estrategia básica y la cuenta Hi-Lo de todo lo que has visto desde la última barajada. La cuenta real es esa cuenta entre las barajas que quedan.</li>
+<li>La pista da la jugada de estrategia básica para varias barajas (con una o dos cambia en pocos casos) y la cuenta Hi-Lo de todo lo que has visto desde la última barajada. La cuenta real es esa cuenta entre las barajas que quedan.</li>
 <li>Las fichas son ficticias.</li></ul></details>
 </main>
 
@@ -272,8 +278,10 @@ function strat(cs,up,canD,canS){
 }
 const seats=[['Lola',1000],['Beto',1000],['Chava',1000],['Tú',store.get('chips',1000)]].map(([name,chips])=>({name,chips,hands:[]})), me=seats[3];
 const bots=[(h,u,d)=>strat(h,u,d,false),h=>sum(h).t>=12&&!sum(h).soft||sum(h).t>=18?'stand':'hit',h=>sum(h).t>=18?'stand':'hit'];
-let shoe=shuffled(6),dealer=[],hidden=false,phase='bet',bet=store.get('bet',50),turn=null,msg='Elige tu apuesta',hint='',stake=0,answer=null;
+let ND=store.get('barajas',6),shoe=shuffled(ND),dealer=[],hidden=false,phase='bet',bet=store.get('bet',50),turn=null,msg='Elige tu apuesta',hint='',stake=0,answer=null;
 let used=[],gen=0,sure=0;
+/* con pocas barajas se deja lo suficiente para una ronda completa */
+const cut=()=>Math.max(ND*13,28);
 const STOP={};
 const wait=async ms=>{const g=gen;await new Promise(r=>setTimeout(r,ms));if(g!==gen)throw STOP};
 /* ritmo: el promedio por carta de tu récord */
@@ -282,7 +290,7 @@ const pace=()=>Math.max(100,mine()||330);
 const secs=()=>(pace()/1000).toFixed(2)+' s por carta';
 const running=()=>used.reduce((n,c)=>n+hilo(c),0)-(hidden&&dealer[1]?hilo(dealer[1]):0);
 const tally=()=>{const n=running(),d=Math.round(n/((shoe.length+(hidden&&dealer[1]?1:0))/52)*10)/10;return`Cuenta ${sg(n)} · real ${sg(d)}`};
-const heap=(n,back,word)=>{const k=Math.ceil(n/40);return`<i class="${n?'':'none'}" style="${n?'box-shadow:'+Array.from({length:k},(_,i)=>`0 ${i+1}px 0 ${i%2?'#fff':'#b9b3c4'}`).join():''}">${n?back:''}</i><b>${n}</b>${word}`};
+const heap=(n,back,word)=>{const k=Math.ceil(n/(ND*52)*(2+ND));return`<i class="${n?'':'none'}" style="${n?'box-shadow:'+Array.from({length:k},(_,i)=>`0 ${i+1}px 0 ${i%2?'#fff':'#b9b3c4'}`).join():''}">${n?back:''}</i><b>${n}</b>${word}`};
 const ask=p=>new Promise(r=>{phase=p;answer=r;draw()});
 const WORD={hit:'Pedir',stand:'Plantarse',double:'Doblar',split:'Separar'};
 const canDouble=h=>h.c.length===2&&me.chips>=h.bet;
@@ -305,6 +313,9 @@ function draw(){
   $('bots').innerHTML=seats.slice(0,3).map(s=>{const h=s.hands[0];return`<div class="${turn&&turn===h?'on':''}"><b>${s.name}</b>${h?tot(h.c):''}${h?row(h.c):'<div class="cards"></div>'}<div class="res">${h?h.res||'Apuesta '+h.bet:''}</div><div>${s.chips.toLocaleString('es-MX')} fichas</div></div>`}).join('');
   $('mine').className=me.hands.length>1?'many':'';
   $('mine').innerHTML=me.hands.map(h=>`<div class="hand ${turn===h?'on':''}"><p class="name"><b>Tú</b>${tot(h.c)}</p>${row(h.c)}<div class="res">${h.res||'Apuesta '+h.bet}</div></div>`).join('');
+  if(phase==='bet'&&!me.hands.length)$('mine').innerHTML=`<div id="pick"><p>¿Con cuántas barajas?</p><div>${[1,2,3,4,5,6].map(n=>`<button id="n${n}" data-n="${n}" aria-pressed="${n===ND}">${n}</button>`).join('')}</div></div>`;
+  $('left').disabled=phase!=='bet';$('left').setAttribute('aria-label',`Quedan ${shoe.length} cartas. Toca para cambiar el número de barajas`);
+  $('ndecks').textContent=`Juegas con ${ND===1?'una baraja':ND+' barajas'}. Se vuelve a barajar antes de repartir si quedan menos de ${cut()} cartas. Para cambiar el número, toca el montón de la izquierda entre manos.`;
   $('msg').textContent=hint||msg;
   let c='';
   if(phase==='bet'){
@@ -328,12 +339,17 @@ $('ctl').onclick=e=>{
   if(a==='hint'){hint='Conviene: '+WORD[strat(turn.c,val(dealer[0]),canDouble(turn),canSplit(turn))].toLowerCase()+'. '+tally();return draw()}
   if(answer){const r=answer;answer=null;phase='wait';hint='';r(a)}
 };
-async function give(cs){const c=shoe.pop();used.push(c);cs.push(c);draw();await wait(pace())}
+async function give(cs){if(!shoe.length){ /* se acabó a media ronda: se barajan las ya descartadas */
+    const on=new Set([...dealer,...seats.flatMap(s=>s.hands.flatMap(h=>h.c))]),back=used.filter(c=>!on.has(c));
+    for(let i=back.length-1;i>0;i--){const j=rnd(i+1);[back[i],back[j]]=[back[j],back[i]]}
+    back.forEach(c=>c.seen=false);shoe=back;used=used.filter(c=>on.has(c));
+    hint='Se barajó el descarte: cuenta solo las cartas de la mesa';draw();await wait(1800);hint=''}
+  const c=shoe.pop();used.push(c);cs.push(c);draw();await wait(pace())}
 const pay=n=>{me.chips-=n;stake+=n};
 async function round(){
   phase='wait';msg=`Repartiendo a ${secs()}`;hint='';stake=0;
-  dealer=[];hidden=true;const fresh=shoe.length<78;
-  if(fresh){shoe=shuffled(6);used=[];msg='Baraja nueva: tu cuenta vuelve a 0'}store.set('bet',bet);pay(bet);
+  dealer=[];hidden=true;const fresh=shoe.length<cut();
+  if(fresh){shoe=shuffled(ND);used=[];msg='Baraja nueva: tu cuenta vuelve a 0'}store.set('bet',bet);pay(bet);
   seats.slice(0,3).forEach(s=>{if(s.chips<100)s.chips+=1000;const b=[20,50,100][rnd(3)];s.chips-=b;s.hands=[{c:[],bet:b}]});
   me.hands=[{c:[],bet}];
   if(fresh){draw();await wait(1800)}
@@ -385,11 +401,14 @@ async function round(){
   store.set('chips',me.chips);phase='bet';draw();
 }
 
+$('left').onclick=()=>{if(phase!=='bet')return;me.hands=[];dealer=[];seats.forEach(s=>s.hands=[]);hint='';msg='Elige tu apuesta';draw()};
+$('mine').onclick=e=>{const n=+e.target.closest('#pick button')?.dataset.n;if(!n||phase!=='bet'||n===ND)return;
+  ND=n;store.set('barajas',ND);shoe=shuffled(ND);used=[];hint='Baraja nueva: tu cuenta empieza en 0';draw();$('n'+n).focus({preventScroll:true})};
 $('reset').onclick=()=>{
   clearTimeout(sure);
   if(!sure){hint='Toca otra vez para reiniciar de cero';sure=setTimeout(()=>{sure=0;hint='';draw()},3000);return draw()}
   sure=0;gen++;answer=null;turn=null;phase='bet';hint='';stake=0;
-  shoe=shuffled(6);used=[];dealer=[];hidden=false;bet=50;
+  shoe=shuffled(ND);used=[];dealer=[];hidden=false;bet=50;
   seats.forEach(s=>{s.chips=1000;s.hands=[]});
   store.set('chips',1000);store.set('bet',50);msg='Partida nueva. Elige tu apuesta';draw();
 };
