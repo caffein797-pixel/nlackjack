@@ -69,7 +69,9 @@ svg{display:block}
 @media(min-width:560px){#mode{width:528px;margin-inline:auto}}
 #quiz{grid-column:1/-1;display:flex;justify-content:center;gap:6px}
 #quiz button{flex:1;max-width:64px;min-height:50px;border-radius:10px;background:var(--sun);color:var(--ink);font-weight:700;font-size:20px;padding:0}
+#quiz .sn{max-width:none;font-size:17px}#quiz .no{background:#fff}
 #quiz svg{width:58px}
+#best{background:none;min-height:44px;padding:0 4px;font-weight:600}
 #clock{font:400 clamp(56px,17vw,96px)/1 var(--slab);text-align:center;font-variant-numeric:tabular-nums;padding-top:8px}
 #dinfo{text-align:center;min-height:48px;padding:6px 16px;margin:0}
 #felt{flex:1;display:flex;align-items:center;justify-content:center;gap:clamp(14px,5vw,56px);padding:8px 16px;perspective:1100px;position:relative}
@@ -82,7 +84,7 @@ svg{display:block}
 .bar{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 16px 20px;width:100%;max-width:560px;margin:0 auto}
 </style>
 <main id="deck" class="view" hidden>
-<div class="top"><button class="back" aria-label="Volver al menú"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#fff" stroke-width="3"><path d="M14 3l-8 8 8 8"/></svg></button><h2>Baraja contra reloj</h2><span id="best"></span></div>
+<div class="top"><button class="back" aria-label="Volver al menú"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#fff" stroke-width="3"><path d="M14 3l-8 8 8 8"/></svg></button><h2>Baraja contra reloj</h2><button id="best" aria-label="Récord, toca para borrarlo"></button></div>
 <div id="mode"><button id="m0">Baraja completa</button><button id="m3">3 cartas ocultas</button></div>
 <div id="clock" role="timer">0:00.0</div>
 <p id="dinfo" aria-live="polite"></p>
@@ -97,8 +99,16 @@ svg{display:block}
 .cards{display:flex;justify-content:center;min-height:calc(var(--w)*1.4)}
 .cards svg{width:var(--w);height:calc(var(--w)*1.4);flex:none;filter:drop-shadow(0 1px 2px #0007)}
 .cards svg+svg{margin-left:calc(var(--w)*var(--o))}
-.cards .new{animation:deal .28s ease-out}
+.cards .new{animation:deal var(--pace,.28s) ease-out}
 @keyframes deal{from{transform:translate(60px,-120px) rotate(20deg);opacity:0}}
+#table{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;padding:0 12px;align-items:center}
+#table .zone{padding:4px 0}
+.heap{text-align:center;font-size:14px;line-height:1.2}
+.heap i{display:block;width:36px;height:50px;margin:0 auto 9px;border-radius:4px;position:relative}
+.heap i svg{width:100%;height:100%}.heap i.none{border:2px dashed #ffffff70}
+.heap b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+#dealer.lots{--o:-.62}
+#reset.sure{background:var(--sun);color:var(--ink)}
 .name{margin:0 0 4px}.name b{font-weight:700}
 .tot{display:inline-block;min-width:30px;padding:0 7px;border-radius:12px;background:#fff;color:var(--ink);font-weight:700;margin-left:4px}
 #dealer{--w:54px;--o:-.3}
@@ -120,8 +130,8 @@ details{padding:0 16px 24px;width:100%;max-width:600px;margin:0 auto}summary{cur
 @media(min-width:700px){#dealer{--w:84px}#bots .cards{--w:58px}.hand{--w:96px}}
 </style>
 <main id="bj" class="view" hidden>
-<div class="top"><button class="back" aria-label="Volver al menú"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#fff" stroke-width="3"><path d="M14 3l-8 8 8 8"/></svg></button><h2>Blackjack</h2><span id="chips"></span></div>
-<div class="zone" id="dealer"></div>
+<div class="top"><button class="back" aria-label="Volver al menú"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#fff" stroke-width="3"><path d="M14 3l-8 8 8 8"/></svg></button><h2>Blackjack</h2><span id="chips"></span><button class="back" id="reset" aria-label="Reiniciar la partida de cero"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.800"><path d="M18 11a7 7 0 1 1-2.500-5.400"/><path d="M17.500 1.500v5h-5"/></svg></button></div>
+<div id="table"><div class="heap" id="left"></div><div class="zone" id="dealer"></div><div class="heap" id="used"></div></div>
 <div id="bots"></div>
 <div id="mine"></div>
 <p id="msg" aria-live="polite"></p>
@@ -132,6 +142,8 @@ details{padding:0 16px 24px;width:100%;max-width:600px;margin:0 auto}summary{cur
 <li>El blackjack paga 3 a 2 y el seguro, 2 a 1.</li>
 <li>Puedes doblar con tus dos primeras cartas y separar pares hasta tener cuatro manos. Los ases separados reciben una sola carta.</li>
 <li>Lola juega con estrategia básica, Beto nunca se arriesga a pasarse y Chava pide hasta llegar a 18.</li>
+<li id="pace"></li>
+<li>La pista da la jugada de estrategia básica y la cuenta Hi-Lo de todo lo que has visto desde la última barajada. La cuenta real es esa cuenta entre las barajas que quedan.</li>
 <li>Las fichas son ficticias.</li></ul></details>
 </main>
 
@@ -175,12 +187,12 @@ put($('fan2'),[[big({r:'A',s:'s'}),-13],[big({r:'K',s:'h'}),13]]);
 function show(){
   const v={'#baraja':'deck','#blackjack':'bj'}[location.hash]||'menu';
   for(const i of['menu','deck','bj'])$(i).hidden=i!==v;
-  if(v!=='deck')stop();
+  if(v!=='deck')stop();if(v==='bj')draw();
   scrollTo(0,0);
 }
 const go=h=>{location.hash=h;show()};
 $('toDeck').onclick=()=>go('baraja');$('toBj').onclick=()=>go('blackjack');
-document.querySelectorAll('.back').forEach(b=>b.onclick=()=>go('menu'));
+document.querySelectorAll('.back:not(#reset)').forEach(b=>b.onclick=()=>go('menu'));
 addEventListener('hashchange',show);
 
 /* ---- baraja contra reloj ---- */
@@ -197,21 +209,23 @@ const thick=n=>Array.from({length:Math.ceil(n/7)},(_,i)=>`0 ${i+1}px 0 ${i%2?'#f
 function drawInfo(){
   const left=end()-T.i,b=store.get(key(),0),fresh=!T.i,avg=(T.ms/1000/end()).toFixed(2)+' s por carta';
   $('clock').textContent=fmt(now());
-  $('best').textContent=b?`Récord ${fmt(b)}`:'';
+  $('best').textContent=b?(wipe?'¿Borrar récord?':`Récord ${fmt(b)}`):'';$('best').hidden=!b;
   $('m0').setAttribute('aria-pressed',!T.m);$('m3').setAttribute('aria-pressed',!!T.m);
   $('dinfo').textContent=fresh?'2 a 6 suman 1 · 7 a 9 valen 0 · 10 a As restan 1. Toca la baraja para empezar.'
     :left?`Quedan ${left}${t0?'':' · En pausa, toca la baraja para seguir'}`
-    :!T.m?`${T.rec?'¡Nuevo récord! ':''}${avg}. Tu cuenta debe dar 0`
+    :!T.m?(T.a===null?`${avg}. ¿Tu cuenta terminó en 0?`:!T.a?`${avg}. Esta vuelta no cuenta para el récord.`:T.rec?`¡Nuevo récord guardado! ${avg}`:`¡Bien! ${avg}. Tu récord sigue en ${fmt(b)}`)
     :T.a===null?'Quedaron 3 cartas ocultas. ¿En cuánto va tu cuenta?'
     :T.a===count()?`¡Correcto! La cuenta era ${sg(count())}. ${T.rec?'Nuevo récord, ':''}${avg}`
     :`Dijiste ${sg(T.a)} y la cuenta era ${sg(count())}. Estas eran las ocultas:`;
-  const q=$('quiz');q.hidden=!!left||!T.m;
-  if(!q.hidden)q.innerHTML=T.a===null?[-3,-2,-1,0,1,2,3].map(n=>`<button data-n="${n}">${sg(n)}</button>`).join(''):T.o.slice(end()).map(c=>small(c)).join('');
+  const q=$('quiz');q.hidden=!!left||!T.m&&T.a!==null;
+  if(!q.hidden)q.innerHTML=!T.m?'<button class="sn" data-n="1">Sí, me dio 0</button><button class="sn no" data-n="0">No, me equivoqué</button>':T.a===null?[-3,-2,-1,0,1,2,3].map(n=>`<button data-n="${n}">${sg(n)}</button>`).join(''):T.o.slice(end()).map(c=>small(c)).join('');
   $('pause').disabled=fresh&&!t0||!left;
   $('pause').textContent=t0||fresh||!left?'Pausar':'Continuar';
 }
 function record(){const b=store.get(key(),0);if(!b||T.ms<b){store.set(key(),T.ms);T.rec=true}}
-$('quiz').onclick=e=>{const n=e.target.closest('button')?.dataset.n;if(n===undefined)return;T.a=+n;if(T.a===count())record();drawInfo()};
+$('quiz').onclick=e=>{const n=e.target.closest('button')?.dataset.n;if(n===undefined)return;T.a=+n;if(T.m?T.a===count():T.a)record();drawInfo()};
+let wipe=0;
+$('best').onclick=()=>{clearTimeout(wipe);if(wipe){wipe=0;store.set(key(),0)}else wipe=setTimeout(()=>{wipe=0;drawInfo()},3000);drawInfo()};
 function drawPiles(){
   const left=52-T.i,s=$('stock'),w=$('waste');
   s.innerHTML=left?BACK:'';s.classList.toggle('empty',!left);s.style.boxShadow=left?thick(left):'none';s.disabled=T.i>=end();
@@ -222,7 +236,7 @@ function flip(){
   if(T.i>=end())return;
   start();
   const c=T.o[T.i++],n=T.i,g=game,s=$('stock'),w=$('waste');
-  if(n===end()){T.ms=now();t0=0;clearInterval(tick);if(!T.m)record()}
+  if(n===end()){T.ms=now();t0=0;clearInterval(tick)}
   const f=document.createElement('div');f.className='fly';f.innerHTML=BACK+big(c);
   f.style.cssText=`left:${s.offsetLeft}px;top:${s.offsetTop}px;width:${s.offsetWidth}px;z-index:${5+n}`;
   $('felt').append(f);
@@ -259,7 +273,16 @@ function strat(cs,up,canD,canS){
 const seats=[['Lola',1000],['Beto',1000],['Chava',1000],['Tú',store.get('chips',1000)]].map(([name,chips])=>({name,chips,hands:[]})), me=seats[3];
 const bots=[(h,u,d)=>strat(h,u,d,false),h=>sum(h).t>=12&&!sum(h).soft||sum(h).t>=18?'stand':'hit',h=>sum(h).t>=18?'stand':'hit'];
 let shoe=shuffled(6),dealer=[],hidden=false,phase='bet',bet=store.get('bet',50),turn=null,msg='Elige tu apuesta',hint='',stake=0,answer=null;
-const wait=ms=>new Promise(r=>setTimeout(r,calm.matches?ms/2:ms));
+let used=[],gen=0,sure=0;
+const STOP={};
+const wait=async ms=>{const g=gen;await new Promise(r=>setTimeout(r,ms));if(g!==gen)throw STOP};
+/* ritmo: el promedio por carta de tu récord */
+const mine=()=>{const a=store.get('best',0),b=store.get('best3',0);return a?a/52:b?b/49:0};
+const pace=()=>Math.max(100,mine()||330);
+const secs=()=>(pace()/1000).toFixed(2)+' s por carta';
+const running=()=>used.reduce((n,c)=>n+hilo(c),0)-(hidden&&dealer[1]?hilo(dealer[1]):0);
+const tally=()=>{const n=running(),d=Math.round(n/((shoe.length+(hidden&&dealer[1]?1:0))/52)*10)/10;return`Cuenta ${sg(n)} · real ${sg(d)}`};
+const heap=(n,back,word)=>{const k=Math.ceil(n/40);return`<i class="${n?'':'none'}" style="${n?'box-shadow:'+Array.from({length:k},(_,i)=>`0 ${i+1}px 0 ${i%2?'#fff':'#b9b3c4'}`).join():''}">${n?back:''}</i><b>${n}</b>${word}`};
 const ask=p=>new Promise(r=>{phase=p;answer=r;draw()});
 const WORD={hit:'Pedir',stand:'Plantarse',double:'Doblar',split:'Separar'};
 const canDouble=h=>h.c.length===2&&me.chips>=h.bet;
@@ -272,6 +295,12 @@ function draw(){
   $('chips').textContent=me.chips.toLocaleString('es-MX')+' fichas';
   const vis=hidden?dealer.slice(0,1):dealer;
   let d=row(vis);if(hidden&&dealer.length>1)d=d.replace(/<\/div>$/,BACK+'</div>');
+  $('dealer').classList.toggle('lots',dealer.length>4);
+  const last=used.filter(c=>!(hidden&&c===dealer[1])).at(-1);
+  $('left').innerHTML=heap(shoe.length,BACK,'quedan');$('used').innerHTML=heap(used.length,last?small(last):BACK,'van');
+  $('reset').classList.toggle('sure',!!sure);
+  $('bj').style.setProperty('--pace',Math.min(280,pace()*.9)+'ms');
+  $('pace').textContent=mine()?`Las cartas salen a ${secs()}, el ritmo de tu récord con la baraja.`:'Las cartas salen a 0.33 s por carta. Cuando tengas récord con la baraja, saldrán a tu ritmo.';
   $('dealer').innerHTML=`<p class="name"><b>Casa</b>${tot(vis)}</p>${d}`;
   $('bots').innerHTML=seats.slice(0,3).map(s=>{const h=s.hands[0];return`<div class="${turn&&turn===h?'on':''}"><b>${s.name}</b>${h?tot(h.c):''}${h?row(h.c):'<div class="cards"></div>'}<div class="res">${h?h.res||'Apuesta '+h.bet:''}</div><div>${s.chips.toLocaleString('es-MX')} fichas</div></div>`}).join('');
   $('mine').className=me.hands.length>1?'many':'';
@@ -281,7 +310,7 @@ function draw(){
   if(phase==='bet'){
     if(me.chips<10)c=btn('refill','Empezar otra vez con 1,000 fichas','go c12');
     else{bet=Math.min(bet,maxBet());
-      c=`<div id="betline" class="c12">Tu apuesta <b>${bet}</b></div>`+[[10,'#17245c'],[20,'#c8501e'],[50,'#17141a'],[100,'#6b2a86']].map(([n,k])=>`<button class="chip c3" id="b-c${n}" data-a="c${n}" style="background:${k}" aria-label="Sumar ${n}" ${bet+n>maxBet()?'disabled':''}>${n}</button>`).join('')+btn('clear','Quitar apuesta','quiet',!bet)+btn('deal','Repartir','go',!bet)}
+      c=`<div id="betline" class="c12">Tu apuesta <b>${bet}</b></div>`+[[10,'#17245c'],[20,'#c8501e'],[50,'#17141a'],[100,'#6b2a86']].map(([n,k])=>`<button class="chip c3" id="b-c${n}" data-a="c${n}" style="background:${k}" aria-label="Sumar ${n}" ${bet+n>maxBet()?'disabled':''}>${n}</button>`).join('')+btn('clear','Quitar','quiet c4',!bet)+btn('hint','Pista','quiet c4')+btn('deal','Repartir','go c4',!bet)}
   }else if(phase==='ins')c=btn('yes',`Seguro por ${me.hands[0].bet/2}`)+btn('no','Sin seguro','go');
   else if(phase==='play')c=btn('hit','Pedir','go')+btn('stand','Plantarse')+btn('double','Doblar','c4',!canDouble(turn))+btn('split','Separar','c4',!canSplit(turn))+btn('hint','Pista','quiet c4');
   else c=['Pedir','Plantarse'].map((t,i)=>btn('x'+i,t,'',1)).join('')+['Doblar','Separar','Pista'].map((t,i)=>btn('y'+i,t,'c4',1)).join('');
@@ -289,22 +318,25 @@ function draw(){
 }
 $('ctl').onclick=e=>{
   const a=e.target.closest('button')?.dataset.a;if(!a)return;
+  if(a==='hint'&&phase==='bet'){hint=tally();return draw()}
   if(phase==='bet'){
-    if(a==='deal')return void round();
+    hint='';
+    if(a==='deal')return void round().catch(e=>{if(e!==STOP)throw e});
     if(a==='refill'){me.chips=1000;bet=50;msg='Elige tu apuesta';store.set('chips',1000)}
     else if(a==='clear')bet=0;else bet+=+a.slice(1);
     return draw()}
-  if(a==='hint'){hint='Conviene: '+WORD[strat(turn.c,val(dealer[0]),canDouble(turn),canSplit(turn))].toLowerCase();return draw()}
+  if(a==='hint'){hint='Conviene: '+WORD[strat(turn.c,val(dealer[0]),canDouble(turn),canSplit(turn))].toLowerCase()+'. '+tally();return draw()}
   if(answer){const r=answer;answer=null;phase='wait';hint='';r(a)}
 };
-async function give(cs){cs.push(shoe.pop());draw();await wait(330)}
+async function give(cs){const c=shoe.pop();used.push(c);cs.push(c);draw();await wait(pace())}
 const pay=n=>{me.chips-=n;stake+=n};
 async function round(){
-  phase='wait';msg='Repartiendo…';hint='';stake=0;
-  if(shoe.length<78){shoe=shuffled(6);msg='Baraja nueva, repartiendo…'}
-  dealer=[];hidden=true;store.set('bet',bet);pay(bet);
+  phase='wait';msg=`Repartiendo a ${secs()}`;hint='';stake=0;
+  dealer=[];hidden=true;const fresh=shoe.length<78;
+  if(fresh){shoe=shuffled(6);used=[];msg='Baraja nueva: tu cuenta vuelve a 0'}store.set('bet',bet);pay(bet);
   seats.slice(0,3).forEach(s=>{if(s.chips<100)s.chips+=1000;const b=[20,50,100][rnd(3)];s.chips-=b;s.hands=[{c:[],bet:b}]});
   me.hands=[{c:[],bet}];
+  if(fresh){draw();await wait(1800)}
   for(let k=0;k<2;k++){for(const s of seats)await give(s.hands[0].c);await give(dealer)}
   const up=val(dealer[0]),nat=h=>h.c.length===2&&sum(h.c).t===21;
   let ins=0;
@@ -312,12 +344,12 @@ async function round(){
   const dbj=nat({c:dealer});
   if(!dbj){
     for(let i=0;i<3;i++){
-      const s=seats[i],h=s.hands[0];turn=h;msg='Juega '+s.name;draw();await wait(400);
+      const s=seats[i],h=s.hands[0];turn=h;msg='Juega '+s.name;draw();
       while(sum(h.c).t<21){
         const m=bots[i](h.c,up,h.c.length===2&&s.chips>=h.bet);
         if(m==='stand')break;
         if(m==='double'){s.chips-=h.bet;h.bet*=2;await give(h.c);break}
-        await give(h.c);await wait(200)}
+        await give(h.c)}
       if(sum(h.c).t>21)h.res='Se pasó';
     }
     for(let i=0;i<me.hands.length;i++){
@@ -330,12 +362,12 @@ async function round(){
         if(m==='double'){pay(h.bet);h.bet*=2;await give(h.c);break}
         if(m==='split'){pay(h.bet);const ace=h.c[0].r==='A';h.ace=ace;me.hands.splice(i+1,0,{c:[h.c.pop()],bet:h.bet,ace,sp:1});h.sp=1;await give(h.c);continue}
         await give(h.c)}
-      if(sum(h.c).t>21){h.res='Te pasaste';draw();await wait(300)}
+      if(sum(h.c).t>21){h.res='Te pasaste';draw()}
     }
   }
-  turn=null;hidden=false;msg='Juega la casa';draw();await wait(600);
+  turn=null;hidden=false;msg='Juega la casa';draw();await wait(pace());
   const all=seats.flatMap(s=>s.hands);
-  if(!dbj&&all.some(h=>sum(h.c).t<=21&&!(nat(h)&&!h.sp)))while(sum(dealer).t<17){await give(dealer);await wait(250)}
+  if(!dbj&&all.some(h=>sum(h.c).t<=21&&!(nat(h)&&!h.sp)))while(sum(dealer).t<17)await give(dealer);
   const dt=sum(dealer).t;let back=0;
   for(const s of seats)for(const h of s.hands){
     const t=sum(h.c).t,bj=nat(h)&&!h.sp;let w=0;
@@ -352,6 +384,15 @@ async function round(){
   if(me.chips<10)msg+='. Te quedaste sin fichas';
   store.set('chips',me.chips);phase='bet';draw();
 }
+
+$('reset').onclick=()=>{
+  clearTimeout(sure);
+  if(!sure){hint='Toca otra vez para reiniciar de cero';sure=setTimeout(()=>{sure=0;hint='';draw()},3000);return draw()}
+  sure=0;gen++;answer=null;turn=null;phase='bet';hint='';stake=0;
+  shoe=shuffled(6);used=[];dealer=[];hidden=false;bet=50;
+  seats.forEach(s=>{s.chips=1000;s.hands=[]});
+  store.set('chips',1000);store.set('bet',50);msg='Partida nueva. Elige tu apuesta';draw();
+};
 
 /* ---- arranque: conserva la baraja y las fichas si la página se actualiza ---- */
 const hot=window.claude?.hot;
